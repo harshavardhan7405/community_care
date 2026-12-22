@@ -1,20 +1,31 @@
 const jwt = require("jsonwebtoken");
 
-const JWT_SECRET = process.env.JWT_SECRET || "yoursecretkey";
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET environment variable is required");
+  }
+  return secret;
+}
 
 // Create JWT token
 function createSecretToken(userId) {
-  return jwt.sign({ id: userId }, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign({ id: userId }, getJwtSecret(), { expiresIn: "7d" });
 }
 
-// Verify JWT token middleware (for protected routes)
+// Verify JWT token middleware (cookie first, then Bearer header)
 function verifyToken(req, res, next) {
-  const token = req.cookies.token;
+  const authHeader = req.headers.authorization;
+  const token =
+    req.cookies?.token ||
+    (authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null);
 
-  if (!token) return res.status(401).json({ message: "Unauthorized: No token" });
+  if (!token) {
+    return res.status(401).json({ message: "Unauthorized: No token" });
+  }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, getJwtSecret());
     req.userId = decoded.id;
     next();
   } catch (err) {
@@ -22,4 +33,4 @@ function verifyToken(req, res, next) {
   }
 }
 
-module.exports = { createSecretToken, verifyToken };
+module.exports = { createSecretToken, verifyToken, getJwtSecret };
